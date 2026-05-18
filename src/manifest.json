@@ -1,0 +1,23 @@
+{
+    "testId": "4523fd36-4bf3-497c-8890-ff9399cf31f5",
+    "name": "Quick QR",
+    "id": "com.uxplugins.quick-qr",
+    "version": "1.0.0",
+    "manifestVersion": 2,
+    "requirements": {
+        "apps": [
+            {
+                "name": "Express",
+                "apiVersion": 1
+            }
+        ]
+    },
+    "entryPoints": [
+        {
+            "type": "panel",
+            "id": "panel1",
+            "main": "index.html",
+            "documentSandbox": "code.js"
+        }
+    ]
+}
