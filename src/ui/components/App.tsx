@@ -3,99 +3,111 @@
 import "@spectrum-web-components/theme/express/scale-medium.js";
 import "@spectrum-web-components/theme/express/theme-light.js";
 
-// To learn more about using "swc-react" visit:
-// https://opensource.adobe.com/spectrum-web-components/using-swc-react/
 import { Button } from "@swc-react/button";
 import { Textfield } from "@swc-react/textfield";
 import { Theme } from "@swc-react/theme";
 import React, { useEffect, useRef, useState } from "react";
+import QRCodeStyling from "qr-code-styling";
+import { AddOnSDKAPI } from "https://new.express.adobe.com/static/add-on-sdk/sdk.js";
 import { DocumentSandboxApi } from "../../models/DocumentSandboxApi";
 import "./App.css";
 
-import { AddOnSDKAPI } from "https://new.express.adobe.com/static/add-on-sdk/sdk.js";
-import QRCodeStyling from "qr-code-styling";
+// One QR instance at module level — updated via qrCode.update() on each URL change.
+const qrCode = new QRCodeStyling({
+  width: 256,
+  height: 256,
+  type: "canvas",
+  data: "https://example.com",
+  dotsOptions: { color: "#000000", type: "rounded" },
+  backgroundOptions: { color: "#ffffff" },
+  cornersSquareOptions: { type: "extra-rounded" },
+});
 
-const QRPreview: React.FC<{ url: string; onCanvas: (canvas: HTMLCanvasElement) => void }> = ({ url, onCanvas }) => {
-    const containerRef = useRef<HTMLDivElement>(null);
+const QRPreview: React.FC<{
+  url: string;
+  onCanvas: (canvas: HTMLCanvasElement) => void;
+}> = ({ url, onCanvas }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        if (!containerRef.current || !url) return;
+  useEffect(() => {
+    if (!containerRef.current || !url) return;
 
-        const qr = new QRCodeStyling({
-            width: 256,
-            height: 256,
-            type: "canvas",
-            data: url,
-            dotsOptions: {
-                color: "#000000",
-                type: "rounded"
-            },
-            backgroundOptions: {
-                color: "#ffffff"
-            }
-        });
+    qrCode.update({ data: url });
+    containerRef.current.innerHTML = "";
+    qrCode.append(containerRef.current);
 
-        // Clear previous QR
-        containerRef.current.innerHTML = "";
-        qr.append(containerRef.current);
+    const canvas = containerRef.current.querySelector("canvas");
+    if (canvas) {
+      canvas.style.maxWidth = "100%";
+      canvas.style.height = "auto";
+      onCanvas(canvas as HTMLCanvasElement);
+    }
+  }, [url, onCanvas]);
 
-        // Pass canvas back to parent
-        const canvas = containerRef.current.querySelector("canvas") as HTMLCanvasElement;
-        if (canvas) {
-            onCanvas(canvas);
-        }
-    }, [url, onCanvas]);
-
-    return <div ref={containerRef} style={{ display: "flex", justifyContent: "center" }} />;
+  return <div ref={containerRef} className="qr-preview-host" />;
 };
 
-const App = ({ addOnUISdk, sandboxProxy }: { addOnUISdk: AddOnSDKAPI; sandboxProxy: DocumentSandboxApi }) => {
-    const [url, setUrl] = useState("https://uxplugins.com");
-    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+const App = ({
+  addOnUISdk,
+  sandboxProxy,
+}: {
+  addOnUISdk: AddOnSDKAPI;
+  sandboxProxy: DocumentSandboxApi;
+}) => {
+  const [url, setUrl] = useState("https://example.com");
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [isInserting, setIsInserting] = useState(false);
 
-    async function handleInsert() {
-        if (!canvasRef.current) return;
+  async function handleInsert() {
+    if (!canvasRef.current) return;
+    setIsInserting(true);
+    try {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvasRef.current?.toBlob(resolve, "image/png")
+      );
+      if (!blob) return;
 
-        // Convert canvas to Blob (browser API available in UI iframe)
-        const blob = await new Promise<Blob | null>((resolve) => {
-            canvasRef.current!.toBlob((b) => resolve(b), "image/png");
-        });
-
-        if (!blob) return;
-
-        // Pass blob to sandbox for insertion
-        await sandboxProxy.insertQRCode(blob);
+      const uint8Array = new Uint8Array(await blob.arrayBuffer());
+      await sandboxProxy.insertQRCode(uint8Array);
+    } finally {
+      setIsInserting(false);
     }
+  }
 
-    function handleCanvasChange(canvas: HTMLCanvasElement) {
-        canvasRef.current = canvas;
-    }
-
-    return (
-        <Theme system="express" scale="medium" color="light">
-            <div className="container" style={{ padding: "16px" }}>
-                <div style={{ marginBottom: "16px" }}>
-                    <label htmlFor="url-input" style={{ display: "block", marginBottom: "8px", fontSize: "14px" }}>
-                        URL to encode
-                    </label>
-                    <Textfield
-                        id="url-input"
-                        value={url}
-                        onChange={(e: any) => setUrl(e.target.value)}
-                        style={{ width: "100%" }}
-                    />
-                </div>
-
-                <div style={{ marginBottom: "16px", border: "1px solid #e1e1e1", borderRadius: "8px", padding: "16px" }}>
-                    <QRPreview url={url} onCanvas={handleCanvasChange} />
-                </div>
-
-                <Button size="m" onClick={handleInsert} style={{ width: "100%" }}>
-                    Insert QR Code
-                </Button>
-            </div>
-        </Theme>
-    );
+  return (
+    <Theme system="express" scale="medium" color="light">
+      <div style={{ padding: "16px" }}>
+        <div style={{ marginBottom: "16px" }}>
+          <label
+            htmlFor="url-input"
+            style={{ display: "block", marginBottom: "8px", fontSize: "14px" }}
+          >
+            URL or text to encode
+          </label>
+          <Textfield
+            id="url-input"
+            value={url}
+            placeholder="https://example.com"
+            onInput={(e: React.FormEvent<any>) =>
+              setUrl((e.target as HTMLInputElement).value)
+            }
+            style={{ width: "100%" }}
+          />
+        </div>
+        <div className="qr-preview-box">
+          <QRPreview url={url} onCanvas={(c) => (canvasRef.current = c)} />
+        </div>
+        <Button
+          size="m"
+          onClick={handleInsert}
+          disabled={isInserting}
+          style={{ width: "100%" }}
+        >
+          {isInserting ? "Inserting…" : "Insert QR Code"}
+        </Button>
+      </div>
+    </Theme>
+  );
 };
 
 export default App;

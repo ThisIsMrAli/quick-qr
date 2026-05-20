@@ -1,5 +1,35 @@
 .container {
-    margin: 24px;
-    display: flex;
-    flex-direction: column;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.qr-preview-box {
+  margin-bottom: 16px;
+  border: 1px solid #e1e1e1;
+  border-radius: 8px;
+  padding: 16px;
+  background-color: #fafafa;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.qr-preview-host {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 256px;
+  margin: 0 auto;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.qr-preview-host canvas {
+  display: block;
+  max-width: 100%;
+  height: auto !important;
 }

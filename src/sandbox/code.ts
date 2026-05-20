@@ -6,30 +6,32 @@ import { DocumentSandboxApi } from "../models/DocumentSandboxApi";
 const { runtime } = addOnSandboxSdk.instance;
 
 function start(): void {
-    // APIs to be exposed to the UI runtime
-    // i.e., to the `App.tsx` file of this add-on.
-    const sandboxApi: DocumentSandboxApi = {
-        insertQRCode: async (blob: Blob) => {
-            // Load the bitmap image (async operation)
-            const bitmapImage = await editor.loadBitmapImage(blob);
+  // APIs to be exposed to the UI runtime
+  const sandboxApi: DocumentSandboxApi = {
+    insertQRCode: async (uint8Array: Uint8Array) => {
+      // Create a Blob from the Uint8Array
+      const blob = new Blob([uint8Array], { type: "image/png" });
+      // Load the bitmap image from the Blob
+      const bitmapImage = await editor.loadBitmapImage(blob);
 
-            // Queue the edit since we awaited an async operation
-            editor.queueAsyncEdit(() => {
-                // Create image container from the bitmap
-                const mediaContainer = editor.createImageContainer(bitmapImage);
+      // Queue an async edit to create the image container
+      editor.queueAsyncEdit(() => {
+        // Create image container from bitmap
+        const mediaContainer = editor.createImageContainer(bitmapImage, {
+          initialSize: { width: 256, height: 256 }
+        });
 
-                // Set initial position
-                mediaContainer.translation = { x: 50, y: 50 };
-
-                // Add to document
-                const insertionParent = editor.context.insertionParent;
-                insertionParent.children.append(mediaContainer);
-            });
+        // Add to the current insertion parent
+        const insertionParent = editor.context.insertionParent;
+        if (insertionParent) {
+          insertionParent.children.append(mediaContainer);
         }
-    };
+      });
+    },
+  };
 
-    // Expose `sandboxApi` to the UI runtime.
-    runtime.exposeApi(sandboxApi);
+  // Expose `sandboxApi` to the UI runtime.
+  runtime.exposeApi(sandboxApi);
 }
 
 start();
